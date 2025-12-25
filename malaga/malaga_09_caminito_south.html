@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="hu">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>9. Caminito del Rey – Acceso Sur (El Chorro)</title>
+
+  <link rel="stylesheet" href="../assets/css/style.css">
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    body.day06 {
+      background: url("images/DAY01_13_Caminito_El_Chorro_Salida.jpg") center / cover no-repeat fixed;
+    }
+
+    .card {
+      background: rgba(0, 0, 0, 0.72);
+    }
+
+    /* --- SZÁMOZOTT KÉK POI JELÖLŐ (CSAK HOZZÁADVA) --- */
+    .poi-numbered-icon {
+      background: transparent;
+      border: none;
+    }
+
+    .poi-numbered-icon svg {
+      display: block;
+    }
+  </style>
+</head>
+
+<body class="day06">
+  <div class="page">
+
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div class="inner">
+        <div class="brand">
+          <div class="title">Málaga hétvége</div>
+          <div class="subtitle">POI részletek</div>
+        </div>
+        <div class="btnrow">
+          <a class="btn" href="../index.html">🏠 Főoldal</a>
+          <a class="btn btn-accent" href="index.html">📋 Lista nézet</a>
+          <a class="btn btn-blue" href="https://www.google.com/maps/dir/?api=1&destination=36.905602,-4.759938" target="_blank">🧭 Navigáció</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="container">
+
+      <div class="card">
+        <div class="h1">9. Caminito del Rey – Acceso Sur (El Chorro)</div>
+        <div class="p">A túra vége és a shuttle busz csomópontja. Koordináta: forrásból.</div>
+        <div class="small">Koordináta: 36.905602, -4.759938</div>
+      </div>
+
+      <div style="height:14px"></div>
+
+      <div class="card">
+        <div class="h1">Részletek</div>
+        <div class="p">Miért különleges? (Érdekességek) A Caminito del Rey nem körtúra: északon kezdesz és délen (El Chorro oldal) fejezed be.</div>
+        <div class="p">A nap logisztikája miatt ez kulcspont: innen indul a shuttle busz vissza a parkolókhoz.</div>
+      </div>
+
+      <div style="height:14px"></div>
+
+      <div class="card">
+        <div class="h1">Kép</div>
+        <img class="inline-image" src="images/DAY01_13_Caminito_El_Chorro_Salida.jpg">
+      </div>
+
+      <div style="height:14px"></div>
+
+      <div class="card">
+        <div class="h1">Térkép</div>
+        <div id="map" style="width:100%; height:360px; border-radius:12px;"></div>
+        <div class="notice" id="gpsNotice" style="display:none; margin-top:10px">
+          A helymeghatározás nem érhető el. Ellenőrizd az engedélyeket.
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const POIS = [
+      { id: "p1", lat: 36.7211, lon: -4.4158 },
+      { id: "p2", lat: 36.7214, lon: -4.4162 },
+      { id: "p3", lat: 36.7234, lon: -4.4113 },
+      { id: "p4", lat: 36.7217, lon: -4.4184 },
+      { id: "p5", lat: 36.7183, lon: -4.4112 },
+      { id: "p6", lat: 36.72004166666667, lon: -4.4201194444444445 },
+      { id: "p7", lat: 36.7174, lon: -4.413 },
+      { id: "p8", lat: 36.9318, lon: -4.7899 },
+      { id: "p9", lat: 36.905602, lon: -4.759938 },
+      { id: "p10", lat: 36.7408, lon: -5.166 },
+      { id: "p11", lat: 36.7375, lon: -5.1645 },
+      { id: "p12", lat: 36.1335, lon: -5.3489 },
+      { id: "p13", lat: 36.1096, lon: -5.3462 },
+      { id: "p14", lat: 36.126755, lon: -5.345476944444444 }
+    ];
+
+    function blueNumberIcon(n) {
+      const svg = `
+<svg xmlns="http://www.w3.org/2000/svg" width="30" height="46" viewBox="0 0 30 46">
+  <path d="M15 0C8 0 2.5 5.5 2.5 12.5C2.5 23 15 46 15 46C15 46 27.5 23 27.5 12.5C27.5 5.5 22 0 15 0Z"
+        fill="#2A81CB" stroke="rgba(0,0,0,0.35)" stroke-width="1"/>
+  <text x="15" y="18" text-anchor="middle"
+        font-family="system-ui, -apple-system, Segoe UI, Roboto, Arial"
+        font-size="13" font-weight="800"
+        fill="#ff2b2b" stroke="#ffffff" stroke-width="2" paint-order="stroke">
+    ${n}
+  </text>
+</svg>`;
+
+      return L.divIcon({
+        className: "poi-numbered-icon",
+        html: svg,
+        iconSize: [30, 46],
+        iconAnchor: [15, 46],
+        popupAnchor: [0, -38]
+      });
+    }
+
+    function getPosOnce() {
+      return new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(
+          p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
+          e => reject(e),
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 }
+        );
+      });
+    }
+
+    function initMap(userPos) {
+      const map = L.map("map");
+
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "© OpenStreetMap"
+      }).addTo(map);
+
+      const bounds = [];
+
+      POIS.forEach(p => {
+        const num = parseInt(String(p.id).replace("p", ""), 10);
+        const title = (p.id === "p9") ? "✅ Caminito del Rey – Acceso Sur (El Chorro)" : p.id;
+
+        L.marker([p.lat, p.lon], { icon: blueNumberIcon(num) })
+          .addTo(map)
+          .bindPopup(title);
+
+        bounds.push([p.lat, p.lon]);
+      });
+
+      if (userPos) {
+        const redIcon = L.icon({
+          iconUrl: "https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png",
+          shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
+          iconSize: [25, 41],
+          iconAnchor: [12, 41],
+          popupAnchor: [1, -34],
+          shadowSize: [41, 41]
+        });
+
+        L.marker([userPos.lat, userPos.lon], { icon: redIcon })
+          .addTo(map)
+          .bindPopup("📍 Itt vagyok");
+
+        bounds.push([userPos.lat, userPos.lon]);
+      }
+
+      if (bounds.length) {
+        map.fitBounds(bounds, { padding: [30, 30] });
+      }
+    }
+
+    getPosOnce()
+      .then(pos => initMap(pos))
+      .catch(() => initMap(null));
+  </script>
+
+</body>
+</html>
